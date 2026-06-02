@@ -23,8 +23,13 @@ const router = createRouter({
       name: 'poincare',
       component: () => import('@/views/PoincareView.vue'),
     },
+    {
+      path: '/bifurcation',
+      name: 'bifurcation',
+      component: () => import('@/views/BifurcationView.vue'),
+    },
     // 预留后续模块路由
-    // /bifurcation /threebody /journey
+    // /threebody /journey
   ],
 })
 

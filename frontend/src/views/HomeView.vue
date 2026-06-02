@@ -39,8 +39,13 @@ const router = useRouter()
         <p>轨迹-截面双视口联动、截面点击播种、混沌海与稳定岛、周期不动点识别。</p>
       </n-card>
 
-      <n-card title="📊 分岔图与参数扫描" size="small" hoverable :disabled="true" class="disabled">
-        <p>即将开放 · 分岔动画、自定义映射、参数热力图。</p>
+      <n-card
+        title="📊 分岔图与参数扫描"
+        size="small"
+        hoverable
+        @click="router.push('/bifurcation')"
+      >
+        <p>倍周期分岔动画、自定义映射沙箱、Lyapunov 双参数热力图、点击联动。</p>
       </n-card>
     </div>
   </div>

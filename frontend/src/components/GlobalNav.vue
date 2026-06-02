@@ -48,7 +48,9 @@ function goToThreeBody() {
       <router-link to="/poincare" :class="{ active: route.path === '/poincare' }">
         庞加莱映射
       </router-link>
-      <span class="nav-link disabled">分岔图</span>
+      <router-link to="/bifurcation" :class="{ active: route.path === '/bifurcation' }">
+        分岔图
+      </router-link>
     </div>
 
     <div

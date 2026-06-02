@@ -15,6 +15,7 @@ import {
   ShaderMaterial,
   Raycaster,
   type Intersection,
+  RingGeometry,
 } from 'three'
 import { useExperimentStore } from '@/stores/experimentStore'
 import { useThreeScene } from '@/composables/useThreeScene'
@@ -24,7 +25,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useExperimentStore()
-const { container, scene, camera, controls } = useThreeScene(0x0d1117)
+const { container, scene, camera, controls, addAnimationCallback } = useThreeScene(0x0d1117)
 
 // ---- 渲染容器 ----
 const trajGroup = new Group()
@@ -33,6 +34,10 @@ scene.add(trajGroup)
 /** 当前时间小球（指示 timeIndex 处粒子位置） */
 const timeBalls = new Group()
 scene.add(timeBalls)
+
+/** 扰动注入点标记 */
+const injectMarkers = new Group()
+scene.add(injectMarkers)
 
 // ---- 坐标轴参考 ----
 const axisLen = 20
@@ -72,11 +77,46 @@ function buildTimeBall(position: Vector3, color: `#${string}`): Mesh {
   return ball
 }
 
+/** 扰动注入点标记 */
+const injectRingGeo = new RingGeometry(0.4, 0.6, 32)
+
+function buildInjectMarker(position: Vector3): Group {
+  const group = new Group()
+  
+  // 外圈环
+  const ringMat = new MeshBasicMaterial({ 
+    color: 0xf78166, 
+    transparent: true, 
+    opacity: 0.8,
+    side: 2,
+  })
+  const ring = new Mesh(injectRingGeo, ringMat)
+  group.add(ring)
+  
+  // 中心点
+  const center = new Mesh(
+    new SphereGeometry(0.2, 16, 16),
+    new MeshBasicMaterial({ color: 0xf78166 })
+  )
+  group.add(center)
+  
+  group.position.copy(position)
+  
+  // 让环始终面向相机
+  group.lookAt(camera.position)
+  
+  return group
+}
+
 // ---- 响应式更新 ----
 function updateScene() {
   // 清空
   while (trajGroup.children.length > 0) trajGroup.remove(trajGroup.children[0])
   while (timeBalls.children.length > 0) timeBalls.remove(timeBalls.children[0])
+  while (injectMarkers.children.length > 0) injectMarkers.remove(injectMarkers.children[0])
+
+  // 收集所有注入点的位置（避免重复标记）
+  const injectPositions = new Set<string>()
 
   for (const particle of store.particles) {
     const pts = particle.trajectory?.points
@@ -92,6 +132,21 @@ function updateScene() {
     const ball = buildTimeBall(pos, particle.color)
     ball.userData = { particleId: particle.id }
     timeBalls.add(ball)
+
+    // 如果是扰动粒子，添加注入点标记
+    if (particle.injectStep !== undefined && particle.perturbParent !== null) {
+      // 找到父粒子并在注入点位置添加标记
+      const parent = store.particles.find((p) => p.id === particle.perturbParent)
+      if (parent && parent.trajectory && parent.trajectory.points.length > particle.injectStep) {
+        const injectPos = parent.trajectory.points[particle.injectStep]
+        const key = `${injectPos[0].toFixed(2)},${injectPos[1].toFixed(2)},${injectPos[2].toFixed(2)}`
+        if (!injectPositions.has(key)) {
+          injectPositions.add(key)
+          const marker = buildInjectMarker(new Vector3(injectPos[0], injectPos[1], injectPos[2]))
+          injectMarkers.add(marker)
+        }
+      }
+    }
   }
 }
 
@@ -102,18 +157,27 @@ watch(
   { deep: true }
 )
 
+// ---- 注册动画回调：让注入标记始终面向相机 ----
+onMounted(() => {
+  addAnimationCallback(() => {
+    for (const marker of injectMarkers.children) {
+      marker.lookAt(camera.position)
+    }
+  })
+})
+
 // ---- 射线检测：点击轨迹获取步索引 ----
 const raycaster = new Raycaster()
 raycaster.params.Line!.threshold = 0.8
 
 function onCanvasClick(event: MouseEvent) {
-  if (!container.value) return
-  const rect = container.value.getBoundingClientRect()
-  const mouse = {
-    x: ((event.clientX - rect.left) / rect.width) * 2 - 1,
-    y: -((event.clientY - rect.top) / rect.height) * 2 + 1,
-  }
-  raycaster.setFromCamera(mouse, camera)
+    if (!container.value) return
+    const rect = container.value.getBoundingClientRect()
+    const mouse = {
+      x: ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      y: -((event.clientY - rect.top) / rect.height) * 2 + 1,
+    }
+    raycaster.setFromCamera(mouse as any, camera)
   const children = trajGroup.children
   if (children.length === 0) return
   const intersects: Intersection[] = []

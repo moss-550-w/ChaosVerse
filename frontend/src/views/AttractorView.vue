@@ -6,6 +6,7 @@ import { useAttractor } from '@/composables/useAttractor'
 import AttractorScene from '@/components/AttractorScene.vue'
 import ParamPanel from '@/components/ParamPanel.vue'
 import DistanceChart from '@/components/DistanceChart.vue'
+import SnapshotBar from '@/components/SnapshotBar.vue'
 
 const router = useRouter()
 const store = useExperimentStore()
@@ -84,6 +85,9 @@ onMounted(async () => {
       <n-spin v-if="loading" size="small" />
       <span v-else-if="error" class="error-badge">{{ error }}</span>
     </div>
+
+    <!-- 快照栏 -->
+    <SnapshotBar />
 
     <!-- 主体三栏：参数 | 3D场景 | (右侧暂无) -->
     <div class="main-row">

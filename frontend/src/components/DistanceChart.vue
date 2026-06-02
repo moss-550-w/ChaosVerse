@@ -68,7 +68,7 @@ function draw() {
   let globalMaxTime = 1
 
   // 先收集全部数据算范围
-  const series: { times: number[]; distances: number[]; label: string; color: string }[] = []
+  const series: { times: number[]; distances: number[]; label: string; color: string; initDist: number }[] = []
   for (const pair of pairs.value) {
     const a = store.particles.find((p) => p.id === pair.aId)
     const b = store.particles.find((p) => p.id === pair.bId)
@@ -82,15 +82,14 @@ function draw() {
     const maxT = times[times.length - 1]
     if (maxD > globalMaxDist) globalMaxDist = maxD
     if (maxT > globalMaxTime) globalMaxTime = maxT
-    series.push({ times, distances, label: pair.label, color: colors[colorIdx % colors.length] })
+    series.push({ times, distances, label: pair.label, color: colors[colorIdx % colors.length], initDist: distances[0] || 1e-6 })
     colorIdx++
   }
 
   // 预测失效检查（取第一对检查）
   if (series.length > 0) {
     const first = series[0]
-    const initDist = first.distances[0] || 1e-6
-    const result = checkPredictionLoss(first.distances, initDist)
+    const result = checkPredictionLoss(first.distances, first.initDist)
     if (result.exceeded && !predicted.value) {
       predicted.value = true
       message.warning('⚠ 预测失效：两粒子距离已超过初始差的 1000 倍', { duration: 6000 })

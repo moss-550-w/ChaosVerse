@@ -23,7 +23,6 @@ export function useAttractor() {
   const error = ref<string | null>(null)
 
   const systems = ref<SystemDefaults[]>([])
-  let cancelFn: (() => void) | null = null
   let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
   /** 加载可用系统列表 */
@@ -83,7 +82,6 @@ export function useAttractor() {
     error.value = null
     // 分叉颜色：半透明暖色
     const color: `#${string}` = '#f78166'
-    const perturbedInitial: number[] = []
     try {
       const req: PerturbRequest = {
         type: store.activeSystem,
@@ -95,6 +93,9 @@ export function useAttractor() {
         delta,
       }
       const { data } = await fetchPerturb(req, signal)
+
+      // 扰动支线的初始点就是注入点
+      const perturbedInitial = data.points[0] || [0, 0, 0]
 
       const parentId = store.mainParticle?.id ?? null
       const childId = store.addParticle(perturbedInitial, color, 0.6, parentId, injectStep)
@@ -117,7 +118,6 @@ export function useAttractor() {
   /** 参数变化时防抖重新请求主轨迹（取消上一个进行中的请求） */
   function scheduleReload() {
     // 取消上一个请求
-    cancelFn?.()
     if (debounceTimer) clearTimeout(debounceTimer)
     debounceTimer = setTimeout(() => {
       loadMainTrajectory()
@@ -135,7 +135,6 @@ export function useAttractor() {
   watch([() => store.steps, () => store.dt], () => scheduleReload())
 
   onUnmounted(() => {
-    cancelFn?.()
     if (debounceTimer) clearTimeout(debounceTimer)
   })
 

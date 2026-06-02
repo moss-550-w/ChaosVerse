@@ -16,6 +16,7 @@ export interface ThreeSceneContext {
   renderer: WebGLRendererType
   controls: OrbitControls
   animate: () => void
+  addAnimationCallback: (cb: () => void) => () => void
 }
 
 /**
@@ -41,6 +42,7 @@ export function useThreeScene(bgColor = 0x0d1117): ThreeSceneContext {
 
   let animId = 0
   let mounted = false
+  const animationCallbacks: Array<() => void> = []
 
   function resize() {
     if (!container.value) return
@@ -51,9 +53,21 @@ export function useThreeScene(bgColor = 0x0d1117): ThreeSceneContext {
     cam.updateProjectionMatrix()
   }
 
+  function addAnimationCallback(cb: () => void) {
+    animationCallbacks.push(cb)
+    return () => {
+      const idx = animationCallbacks.indexOf(cb)
+      if (idx > -1) animationCallbacks.splice(idx, 1)
+    }
+  }
+
   function animate() {
     if (!mounted) return
     animId = requestAnimationFrame(animate)
+    // 执行所有注册的动画回调
+    for (const cb of animationCallbacks) {
+      cb()
+    }
     controls.update()
     renderer.render(scene, camera)
   }
@@ -76,5 +90,5 @@ export function useThreeScene(bgColor = 0x0d1117): ThreeSceneContext {
     renderer.dispose()
   })
 
-  return { container, scene, camera, renderer, controls, animate }
+  return { container, scene, camera, renderer, controls, animate, addAnimationCallback }
 }

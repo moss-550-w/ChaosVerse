@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { darkTheme, zhCN } from 'naive-ui'
+import GlobalNav from '@/components/GlobalNav.vue'
 
 // Naive UI 暗色主题 + 中文
 </script>
@@ -7,9 +8,12 @@ import { darkTheme, zhCN } from 'naive-ui'
 <template>
   <n-config-provider :theme="darkTheme" :locale="zhCN">
     <n-message-provider>
-      <div class="app-shell">
-        <router-view />
-      </div>
+      <n-dialog-provider>
+        <div class="app-shell">
+          <GlobalNav />
+          <router-view />
+        </div>
+      </n-dialog-provider>
     </n-message-provider>
   </n-config-provider>
 </template>

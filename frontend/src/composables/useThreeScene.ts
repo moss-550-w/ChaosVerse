@@ -1,0 +1,80 @@
+import { ref, onMounted, onUnmounted, type Ref } from 'vue'
+import {
+  Scene,
+  PerspectiveCamera,
+  WebGLRenderer,
+  Color,
+  type Camera,
+  type WebGLRenderer as WebGLRendererType,
+} from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+
+export interface ThreeSceneContext {
+  container: Ref<HTMLCanvasElement | null>
+  scene: Scene
+  camera: Camera
+  renderer: WebGLRendererType
+  controls: OrbitControls
+  animate: () => void
+}
+
+/**
+ * 自封装 Three.js 场景 composable。
+ * 管理 场景/相机/渲染器/OrbitControls/动画循环/resize/dispose 生命周期。
+ */
+export function useThreeScene(bgColor = 0x0d1117): ThreeSceneContext {
+  const container = ref<HTMLCanvasElement | null>(null)
+
+  const scene = new Scene()
+  scene.background = new Color(bgColor)
+
+  const camera = new PerspectiveCamera(45, 1, 0.1, 1000)
+  camera.position.set(30, 25, 35)
+
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+
+  const controls = new OrbitControls(camera, renderer.domElement)
+  controls.enableDamping = true
+  controls.dampingFactor = 0.08
+  controls.target.set(0, 0, 15)
+
+  let animId = 0
+  let mounted = false
+
+  function resize() {
+    if (!container.value) return
+    const { width, height } = container.value.getBoundingClientRect()
+    renderer.setSize(width, height, false)
+    const cam = camera as PerspectiveCamera
+    cam.aspect = width / Math.max(height, 1)
+    cam.updateProjectionMatrix()
+  }
+
+  function animate() {
+    if (!mounted) return
+    animId = requestAnimationFrame(animate)
+    controls.update()
+    renderer.render(scene, camera)
+  }
+
+  onMounted(() => {
+    if (container.value) {
+      container.value.appendChild(renderer.domElement)
+      resize()
+      mounted = true
+      animate()
+      window.addEventListener('resize', resize)
+    }
+  })
+
+  onUnmounted(() => {
+    mounted = false
+    cancelAnimationFrame(animId)
+    window.removeEventListener('resize', resize)
+    controls.dispose()
+    renderer.dispose()
+  })
+
+  return { container, scene, camera, renderer, controls, animate }
+}

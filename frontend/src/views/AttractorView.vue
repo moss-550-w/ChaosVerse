@@ -1,0 +1,196 @@
+<script setup lang="ts">
+import { ref, onMounted, computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { useExperimentStore } from '@/stores/experimentStore'
+import { useAttractor } from '@/composables/useAttractor'
+import AttractorScene from '@/components/AttractorScene.vue'
+import ParamPanel from '@/components/ParamPanel.vue'
+import DistanceChart from '@/components/DistanceChart.vue'
+
+const router = useRouter()
+const store = useExperimentStore()
+const { loading, error, systems, loadSystems, loadMainTrajectory, injectPerturb } = useAttractor()
+
+// ---- 时间轴 ----
+const maxTimeIdx = ref(100)
+
+function onTimeSliderChange(v: number) {
+  store.setTimeIndex(v)
+}
+
+// 当粒子轨迹更新后更新 max
+import { watch } from 'vue'
+watch(
+  () => store.particles.map((p) => p.trajectory?.times.length ?? 0),
+  () => { maxTimeIdx.value = Math.max(1, store.getMaxTimeIndex() - 1) },
+  { deep: true }
+)
+
+// ---- 粒子操作 ----
+const PARTICLE_COLORS: `#${string}`[] = ['#79c0ff', '#f78166', '#3fb950', '#d2a8ff', '#ffa657']
+
+function addNewParticle() {
+  if (store.particles.length >= 5) return
+  const offset = store.particles.length * 0.001
+  const init = [
+    store.defaultInitial[0] + offset,
+    store.defaultInitial[1],
+    store.defaultInitial[2],
+  ]
+  const color = PARTICLE_COLORS[store.particles.length % PARTICLE_COLORS.length]
+  const id = store.addParticle(init, color)
+
+  // 为新粒子获取轨迹（使用相同参数，只改初值）
+  import('@/api/attractor').then(({ fetchTrajectory }) => {
+    fetchTrajectory({
+      type: store.activeSystem,
+      params: { ...store.params },
+      initial: init,
+      steps: store.steps,
+      dt: store.dt,
+    }).then(({ data }) => {
+      store.setTrajectory(id, data)
+    })
+  })
+}
+
+function clearAll() {
+  store.clearParticles()
+}
+
+function togglePause() {
+  store.paused = !store.paused
+}
+
+// ---- 轨迹点击（扰动注入） ----
+function onTrackClick(stepIndex: number) {
+  if (!store.mainParticle?.trajectory) return
+  injectPerturb(stepIndex, 1e-6)
+}
+
+// ---- 初始化 ----
+onMounted(async () => {
+  await loadSystems()
+  await loadMainTrajectory()
+})
+</script>
+
+<template>
+  <div class="attractor-view">
+    <!-- 顶部导航条 -->
+    <div class="topbar">
+      <n-button text size="small" @click="router.push('/')">← 返回首页</n-button>
+      <span class="topbar-title">{{ store.activeSystem === 'lorenz' ? '洛伦兹' : store.activeSystem === 'chen' ? '陈氏' : '若斯叻' }}吸引子 · 3D 实验室</span>
+      <n-spin v-if="loading" size="small" />
+      <span v-else-if="error" class="error-badge">{{ error }}</span>
+    </div>
+
+    <!-- 主体三栏：参数 | 3D场景 | (右侧暂无) -->
+    <div class="main-row">
+      <ParamPanel
+        @add-particle="addNewParticle"
+        @clear="clearAll"
+        @toggle-pause="togglePause"
+      />
+
+      <AttractorScene @track-click="onTrackClick" />
+    </div>
+
+    <!-- 底部：时间轴 + 距离曲线 -->
+    <div class="bottom-row">
+      <div class="timeline-bar">
+        <span class="tl-label">时间轴</span>
+        <n-slider
+          :value="store.timeIndex"
+          :min="0"
+          :max="maxTimeIdx"
+          :step="1"
+          :disabled="maxTimeIdx <= 1"
+          style="flex: 1; margin: 0 12px"
+          @update:value="onTimeSliderChange"
+        />
+        <span class="tl-val">{{ store.timeIndex }} / {{ maxTimeIdx }}</span>
+      </div>
+      <DistanceChart />
+    </div>
+
+    <!-- 扰动注入提示 -->
+    <div class="hint-bar" v-if="store.particles.length > 0">
+      <n-text depth="3" style="font-size: 11px">
+        点击 3D 轨迹注入扰动 Δ=1e-6，观察蝴蝶效应 · 按住 Shift 拖拽（即将支持截面切割）· 拖时间轴观测粒子位置
+      </n-text>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.attractor-view {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.topbar-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  flex: 1;
+}
+
+.error-badge {
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.main-row {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.bottom-row {
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+}
+
+.timeline-bar {
+  display: flex;
+  align-items: center;
+  padding: 6px 16px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.tl-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.tl-val {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hint-bar {
+  padding: 4px 16px;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border);
+  text-align: center;
+  flex-shrink: 0;
+}
+</style>

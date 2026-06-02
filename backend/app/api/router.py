@@ -1,0 +1,10 @@
+"""聚合各业务模块路由。"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from app.api import attractor
+
+api_router = APIRouter()
+api_router.include_router(attractor.router, prefix="/attractor", tags=["attractor"])

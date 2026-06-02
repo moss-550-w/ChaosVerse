@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
 import { useExperimentStore } from '@/stores/experimentStore'
-import { computeDistance, checkPredictionLoss } from '@/utils/distance'
+import { checkPredictionLoss } from '@/utils/distance'
+import { useDistanceWorker } from '@/composables/useDistanceWorker'
 import { useMessage } from 'naive-ui'
 
 const store = useExperimentStore()
 const message = useMessage()
+const { compute } = useDistanceWorker()
 const canvas = ref<HTMLCanvasElement | null>(null)
 
-const W = 400
-const H = 220
 const PAD = { top: 20, right: 20, bottom: 30, left: 50 }
+
+/** 距离曲线减采样目标点数（绘制足够，远小于原始轨迹点数） */
+const DECIMATE_TARGET = 600
 
 /** 粒子对数 */
 const pairs = computed(() => {
@@ -27,6 +30,55 @@ const pairs = computed(() => {
 })
 
 const predicted = ref(false)
+
+interface Series {
+  times: number[]
+  distances: number[]
+  label: string
+  color: string
+  initDist: number
+}
+
+/** 已算好的距离序列（由 Worker 异步填充） */
+const seriesData = ref<Series[]>([])
+
+const COLORS = ['#79c0ff', '#f78166', '#3fb950', '#d2a8ff', '#ffa657']
+
+/** 异步重算所有粒子对的距离曲线（Worker 减采样），完成后重绘 */
+async function recompute() {
+  const ps = pairs.value
+  const next: Series[] = []
+  for (let idx = 0; idx < ps.length; idx++) {
+    const pair = ps[idx]
+    const a = store.particles.find((p) => p.id === pair.aId)
+    const b = store.particles.find((p) => p.id === pair.bId)
+    if (!a?.trajectory || !b?.trajectory) continue
+    const { times, distances } = await compute(
+      a.trajectory.times, a.trajectory.points,
+      b.trajectory.times, b.trajectory.points,
+      DECIMATE_TARGET,
+    )
+    if (times.length < 2) continue
+    next.push({
+      times,
+      distances,
+      label: pair.label,
+      color: COLORS[idx % COLORS.length],
+      initDist: distances[0] || 1e-6,
+    })
+  }
+  seriesData.value = next
+
+  // 预测失效检查（取第一对）
+  if (next.length > 0) {
+    const result = checkPredictionLoss(next[0].distances, next[0].initDist)
+    if (result.exceeded && !predicted.value) {
+      predicted.value = true
+      message.warning('⚠ 预测失效：两粒子距离已超过初始差的 1000 倍', { duration: 6000 })
+    }
+  }
+  draw()
+}
 
 function draw() {
   const ctx = canvas.value?.getContext('2d')
@@ -61,39 +113,14 @@ function draw() {
   ctx.textAlign = 'center'
   ctx.fillText('时间', w / 2, h - 4)
 
-  // 绘制每对粒子的距离曲线
-  const colors = ['#79c0ff', '#f78166', '#3fb950', '#d2a8ff', '#ffa657']
-  let colorIdx = 0
+  const series = seriesData.value
   let globalMaxDist = 0.1
   let globalMaxTime = 1
-
-  // 先收集全部数据算范围
-  const series: { times: number[]; distances: number[]; label: string; color: string; initDist: number }[] = []
-  for (const pair of pairs.value) {
-    const a = store.particles.find((p) => p.id === pair.aId)
-    const b = store.particles.find((p) => p.id === pair.bId)
-    if (!a?.trajectory || !b?.trajectory) continue
-    const { times, distances } = computeDistance(
-      a.trajectory.times, a.trajectory.points,
-      b.trajectory.times, b.trajectory.points,
-    )
-    if (times.length < 2) continue
-    const maxD = Math.max(...distances, 0.01)
-    const maxT = times[times.length - 1]
+  for (const s of series) {
+    const maxD = Math.max(...s.distances, 0.01)
+    const maxT = s.times[s.times.length - 1]
     if (maxD > globalMaxDist) globalMaxDist = maxD
     if (maxT > globalMaxTime) globalMaxTime = maxT
-    series.push({ times, distances, label: pair.label, color: colors[colorIdx % colors.length], initDist: distances[0] || 1e-6 })
-    colorIdx++
-  }
-
-  // 预测失效检查（取第一对检查）
-  if (series.length > 0) {
-    const first = series[0]
-    const result = checkPredictionLoss(first.distances, first.initDist)
-    if (result.exceeded && !predicted.value) {
-      predicted.value = true
-      message.warning('⚠ 预测失效：两粒子距离已超过初始差的 1000 倍', { duration: 6000 })
-    }
   }
 
   // 绘制
@@ -143,7 +170,8 @@ function draw() {
   }
 }
 
-watch(() => [store.particles.map((p) => p.trajectory?.id), store.timeIndex], () => draw(), { deep: true })
+// 轨迹结构变化 → 异步重算；时间轴变化不影响距离曲线，无需重算
+watch(() => store.particles.map((p) => p.trajectory?.id).join(','), () => recompute())
 
 let resizeObs: ResizeObserver | null = null
 onMounted(() => {
@@ -158,7 +186,7 @@ onMounted(() => {
     resizeObs.observe(canvas.value)
     canvas.value.width = canvas.value.clientWidth * devicePixelRatio
     canvas.value.height = canvas.value.clientHeight * devicePixelRatio
-    draw()
+    recompute()
   }
 })
 onUnmounted(() => {

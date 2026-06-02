@@ -32,28 +32,35 @@ def _section_crossings(
     times: NDArray[np.float64],
     points: NDArray[np.float64],
 ) -> tuple[NDArray[np.float64], NDArray[np.intp]]:
-    """收集 z=<z> 平面的向上穿越点，返回 (交点[M,3], 原始索引[M])。
+    """收集庞加莱截面的向上穿越点，返回 (交点[M,3], 原始索引[M])。
 
-    线性插值定位精确交点。仅取 z 从下往上穿越的事件，保证截面方向一致。
+    自适应选取截面坐标：在 x/y/z 三个「该坐标 = 其均值」的候选平面中，
+    取向上穿越次数最多者（最具振荡性，如 Rössler 在 x-y 平面螺旋，
+    洛伦兹在 z 方向双叶）。线性插值定位精确交点。
     """
-    z = points[:, 2]
-    z_plane = float(np.mean(z))
-    shifted = z - z_plane
+    best: tuple[NDArray[np.float64], NDArray[np.intp]] | None = None
+    best_count = -1
+    for axis in range(3):
+        coord = points[:, axis]
+        shifted = coord - float(np.mean(coord))
 
-    cross_pts: list[NDArray[np.float64]] = []
-    cross_idx: list[int] = []
-    for i in range(len(shifted) - 1):
-        # 向上穿越：前一点在平面下，后一点在平面上
-        if shifted[i] < 0.0 <= shifted[i + 1]:
-            denom = shifted[i + 1] - shifted[i]
-            frac = -shifted[i] / denom if denom != 0.0 else 0.0
-            pt = points[i] + frac * (points[i + 1] - points[i])
-            cross_pts.append(pt)
-            cross_idx.append(i)
+        cross_pts: list[NDArray[np.float64]] = []
+        cross_idx: list[int] = []
+        for i in range(len(shifted) - 1):
+            if shifted[i] < 0.0 <= shifted[i + 1]:
+                denom = shifted[i + 1] - shifted[i]
+                frac = -shifted[i] / denom if denom != 0.0 else 0.0
+                cross_pts.append(points[i] + frac * (points[i + 1] - points[i]))
+                cross_idx.append(i)
 
-    if not cross_pts:
+        if len(cross_pts) > best_count:
+            best_count = len(cross_pts)
+            if cross_pts:
+                best = (np.asarray(cross_pts), np.asarray(cross_idx, dtype=np.intp))
+
+    if best is None:
         return np.empty((0, 3)), np.empty((0,), dtype=np.intp)
-    return np.asarray(cross_pts), np.asarray(cross_idx, dtype=np.intp)
+    return best
 
 
 def _scene_scale(points: NDArray[np.float64]) -> float:

@@ -15,20 +15,34 @@ def test_periodic_returns_list() -> None:
         assert len(o["points"]) >= 2
 
 
-def test_rossler_periodic_window_detects_low_period() -> None:
-    """若斯叻在 c=5.0 附近为周期带，应检出低周期（period <= 4）轨道。"""
+def test_rossler_period1_window() -> None:
+    """若斯叻 c=2.5 为周期-1 窗口，应检出 period==1。"""
     orbits = periodic.find_periodic_orbits(
-        "rossler", {"a": 0.2, "b": 0.2, "c": 5.0}, None, steps=12000, dt=0.02
+        "rossler", {"a": 0.2, "b": 0.2, "c": 2.5}, None, steps=16000, dt=0.02
     )
-    assert isinstance(orbits, list)
-    if orbits:  # 周期带应能找到，但对数值容差保持稳健
-        assert min(int(o["period"]) for o in orbits) <= 4
+    assert any(int(o["period"]) == 1 for o in orbits)
+
+
+def test_rossler_period2_window() -> None:
+    """若斯叻 c=3.0 为周期-2 窗口，应检出 period==2。"""
+    orbits = periodic.find_periodic_orbits(
+        "rossler", {"a": 0.2, "b": 0.2, "c": 3.0}, None, steps=16000, dt=0.02
+    )
+    assert any(int(o["period"]) == 2 for o in orbits)
+
+
+def test_rossler_chaos_few_orbits() -> None:
+    """若斯叻 c=5.7 经典混沌，不应误报低周期轨道。"""
+    orbits = periodic.find_periodic_orbits(
+        "rossler", {"a": 0.2, "b": 0.2, "c": 5.7}, None, steps=16000, dt=0.02
+    )
+    assert len(orbits) == 0
 
 
 def test_periodic_orbit_points_are_3d() -> None:
     """返回的轨道点应为 3 维坐标。"""
     orbits = periodic.find_periodic_orbits(
-        "rossler", {"a": 0.2, "b": 0.2, "c": 5.0}, None, steps=10000, dt=0.02
+        "rossler", {"a": 0.2, "b": 0.2, "c": 3.0}, None, steps=16000, dt=0.02
     )
     for o in orbits:
         for pt in o["points"]:

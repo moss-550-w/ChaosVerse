@@ -14,7 +14,7 @@ import { attractorManual } from '@/assets/manuals/attractor'
 const router = useRouter()
 const store = useExperimentStore()
 const journal = useJournalStore()
-const { loading, error, systems, loadSystems, loadMainTrajectory, injectPerturb } = useAttractor()
+const { loading, error, systems, loadSystems, loadMainTrajectory, injectPerturb, findPeriodicOrbits } = useAttractor()
 
 // ---- 实验手册抽屉 ----
 const showManual = ref(false)
@@ -77,6 +77,28 @@ function onTrackClick(stepIndex: number) {
   injectPerturb(stepIndex, 1e-6)
 }
 
+// ---- 截面交点播种新轨迹（design.md 3.1 截面切割工具） ----
+function onSeedParticle(initial: number[]) {
+  if (store.particles.length >= 5) {
+    window.alert?.('粒子数已达上限（5）')
+    return
+  }
+  const color = PARTICLE_COLORS[store.particles.length % PARTICLE_COLORS.length]
+  const id = store.addParticle(initial, color)
+  import('@/api/attractor').then(({ fetchTrajectory }) => {
+    fetchTrajectory({
+      type: store.activeSystem,
+      params: { ...store.params },
+      initial,
+      steps: store.steps,
+      dt: store.dt,
+    }).then(({ data }) => {
+      store.setTrajectory(id, data)
+    })
+  })
+  journal.record('attractor', 'particle', `从截面交点播种轨迹 [${initial.map((v) => v.toFixed(2)).join(', ')}]`)
+}
+
 // ---- 初始化 ----
 onMounted(async () => {
   await loadSystems()
@@ -104,9 +126,10 @@ onMounted(async () => {
         @add-particle="addNewParticle"
         @clear="clearAll"
         @toggle-pause="togglePause"
+        @find-periodic="findPeriodicOrbits"
       />
 
-      <AttractorScene @track-click="onTrackClick" />
+      <AttractorScene @track-click="onTrackClick" @seed-particle="onSeedParticle" />
     </div>
 
     <!-- 底部：时间轴 + 距离曲线 -->
@@ -130,7 +153,7 @@ onMounted(async () => {
     <!-- 扰动注入提示 -->
     <div class="hint-bar" v-if="store.particles.length > 0">
       <n-text depth="3" style="font-size: 11px">
-        点击 3D 轨迹注入扰动 Δ=1e-6，观察蝴蝶效应 · 按住 Shift 拖拽（即将支持截面切割）· 拖时间轴观测粒子位置
+        点击 3D 轨迹注入扰动 Δ=1e-6，观察蝴蝶效应 · 按住 Shift 上下拖拽切割吸引子，点击交线点（金色）播种新轨迹 · 拖时间轴观测粒子位置
       </n-text>
     </div>
 

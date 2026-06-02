@@ -42,6 +42,27 @@ export interface PerturbResponse {
   inject_step: number
 }
 
+/** 周期轨道探测请求 */
+export interface PeriodicRequest {
+  type: SystemType
+  params?: Record<string, number> | null
+  initial?: number[] | null
+  steps?: number
+  dt?: number
+}
+
+/** 单条候选周期轨道 */
+export interface PeriodicOrbit {
+  period: number
+  points: number[][]
+}
+
+/** 周期轨道探测响应 */
+export interface PeriodicResponse {
+  type: SystemType
+  orbits: PeriodicOrbit[]
+}
+
 // ---- API 调用 ----
 
 export function fetchSystems(signal?: AbortSignal) {
@@ -54,4 +75,8 @@ export function fetchTrajectory(data: TrajectoryRequest, signal?: AbortSignal) {
 
 export function fetchPerturb(data: PerturbRequest, signal?: AbortSignal) {
   return api.post<PerturbResponse>('/attractor/perturb', data, { signal })
+}
+
+export function fetchPeriodic(data: PeriodicRequest, signal?: AbortSignal) {
+  return api.post<PeriodicResponse>('/attractor/periodic', data, { signal })
 }

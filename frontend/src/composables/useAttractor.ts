@@ -4,10 +4,12 @@ import {
   fetchSystems,
   fetchTrajectory,
   fetchPerturb,
+  fetchPeriodic,
   type SystemDefaults,
   type SystemType,
   type TrajectoryRequest,
   type PerturbRequest,
+  type PeriodicRequest,
 } from '@/api/attractor'
 import { useExperimentStore } from '@/stores/experimentStore'
 import { useJournalStore } from '@/stores/journalStore'
@@ -118,6 +120,40 @@ export function useAttractor() {
     }
   }
 
+  /** 探测周期轨道（庞加莱截面聚类） */
+  async function findPeriodicOrbits() {
+    loading.value = true
+    error.value = null
+    try {
+      const req: PeriodicRequest = {
+        type: store.activeSystem,
+        params: { ...store.params },
+        initial: [...store.defaultInitial],
+        steps: Math.max(8000, store.steps),
+        dt: store.dt,
+      }
+      const { data } = await fetchPeriodic(req)
+      store.setPeriodicOrbits(data.orbits)
+      if (data.orbits.length === 0) {
+        message.info('未发现低周期轨道（当前参数可能处于混沌区）')
+      } else {
+        const periods = data.orbits.map((o) => o.period).join('、')
+        journal.record('attractor', 'note', `探测到周期轨道：周期 ${periods}`)
+        message.success(`发现 ${data.orbits.length} 条周期轨道（周期 ${periods}）`)
+      }
+    } catch (e: unknown) {
+      if (e instanceof Error && e.name === 'CanceledError') return
+      const msg = e instanceof Error ? e.message : '未知错误'
+      if (msg.includes('422') || msg.includes('发散')) {
+        message.error('参数导致系统发散，请调整')
+      } else {
+        console.error('周期轨道探测失败', e)
+      }
+    } finally {
+      loading.value = false
+    }
+  }
+
   /** 参数变化时防抖重新请求主轨迹（取消上一个进行中的请求） */
   function scheduleReload() {
     // 取消上一个请求
@@ -148,5 +184,6 @@ export function useAttractor() {
     loadSystems,
     loadMainTrajectory,
     injectPerturb,
+    findPeriodicOrbits,
   }
 }

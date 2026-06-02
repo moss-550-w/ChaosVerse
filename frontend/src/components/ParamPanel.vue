@@ -9,6 +9,7 @@ const emit = defineEmits<{
   (e: 'add-particle'): void
   (e: 'clear'): void
   (e: 'toggle-pause'): void
+  (e: 'find-periodic'): void
 }>()
 
 const systemOptions = [
@@ -144,6 +145,13 @@ const particleCount = computed(() => store.particles.length)
         {{ store.paused ? '▶ 继续' : '⏸ 暂停' }}
       </n-button>
       <n-button size="small" type="error" secondary @click="emit('clear')">清除</n-button>
+    </div>
+
+    <!-- 周期轨道探测 -->
+    <div class="button-row">
+      <n-button size="small" type="primary" secondary block @click="emit('find-periodic')">
+        🔍 寻找周期轨道
+      </n-button>
     </div>
   </div>
 </template>

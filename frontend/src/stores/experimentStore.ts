@@ -1,6 +1,6 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
-import type { SystemType, TrajectoryResponse } from '@/api/attractor'
+import type { SystemType, TrajectoryResponse, PeriodicOrbit } from '@/api/attractor'
 
 export interface ParticleState {
   id: number
@@ -35,6 +35,9 @@ export const useExperimentStore = defineStore('experiment', () => {
   /** 是否暂停 */
   const paused = ref(false)
 
+  /** 探测到的周期轨道（design.md 3.1 周期轨道自动探测） */
+  const periodicOrbits = ref<PeriodicOrbit[]>([])
+
   /** 主粒子（id 最小的一条） */
   const mainParticle = computed(() => particles.value[0] ?? null)
 
@@ -50,10 +53,20 @@ export const useExperimentStore = defineStore('experiment', () => {
     activeSystem.value = type
     params.value = { ...p }
     defaultInitial.value = [...init]
+    periodicOrbits.value = []
   }
 
   function setParams(p: Record<string, number>) {
     params.value = { ...p }
+    periodicOrbits.value = []
+  }
+
+  function setPeriodicOrbits(orbits: PeriodicOrbit[]) {
+    periodicOrbits.value = orbits
+  }
+
+  function clearPeriodicOrbits() {
+    periodicOrbits.value = []
   }
 
   function addParticle(
@@ -116,11 +129,14 @@ export const useExperimentStore = defineStore('experiment', () => {
     dt,
     timeIndex,
     paused,
+    periodicOrbits,
     mainParticle,
     mainPoints,
     mainTimes,
     setSystem,
     setParams,
+    setPeriodicOrbits,
+    clearPeriodicOrbits,
     addParticle,
     setTrajectory,
     removeParticle,

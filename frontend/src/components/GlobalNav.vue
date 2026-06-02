@@ -45,7 +45,9 @@ function goToThreeBody() {
       <router-link to="/fractal" :class="{ active: route.path === '/fractal' }">
         分形探索
       </router-link>
-      <span class="nav-link disabled">庞加莱映射</span>
+      <router-link to="/poincare" :class="{ active: route.path === '/poincare' }">
+        庞加莱映射
+      </router-link>
       <span class="nav-link disabled">分岔图</span>
     </div>
 

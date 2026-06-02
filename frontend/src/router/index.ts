@@ -18,8 +18,13 @@ const router = createRouter({
       name: 'fractal',
       component: () => import('@/views/FractalView.vue'),
     },
+    {
+      path: '/poincare',
+      name: 'poincare',
+      component: () => import('@/views/PoincareView.vue'),
+    },
     // 预留后续模块路由
-    // /poincare /bifurcation /threebody /journey
+    // /bifurcation /threebody /journey
   ],
 })
 

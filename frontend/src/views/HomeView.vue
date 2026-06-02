@@ -30,8 +30,13 @@ const router = useRouter()
         <p>曼德勃罗集缩放、朱利亚集联动拖拽、点选迭代回放、分形维度计算。</p>
       </n-card>
 
-      <n-card title="📐 庞加莱映射实验室" size="small" hoverable :disabled="true" class="disabled">
-        <p>即将开放 · 轨迹-截面联动、点击播种、混沌海与稳定岛。</p>
+      <n-card
+        title="📐 庞加莱映射实验室"
+        size="small"
+        hoverable
+        @click="router.push('/poincare')"
+      >
+        <p>轨迹-截面双视口联动、截面点击播种、混沌海与稳定岛、周期不动点识别。</p>
       </n-card>
 
       <n-card title="📊 分岔图与参数扫描" size="small" hoverable :disabled="true" class="disabled">

@@ -34,6 +34,11 @@ export function useThreeScene(bgColor = 0x0d1117): ThreeSceneContext {
 
   const renderer = new WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  // canvas 以 CSS 100% 填满容器，drawing buffer 由 setSize(w,h,false) 按 DPR 设定。
+  // 否则高分屏(DPR=2)下 canvas 会以设备像素尺寸显示并溢出容器，吸引子跑出视口。
+  renderer.domElement.style.display = 'block'
+  renderer.domElement.style.width = '100%'
+  renderer.domElement.style.height = '100%'
 
   const controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true

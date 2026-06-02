@@ -254,7 +254,6 @@ const KIND_EMOJI: Record<string, string> = {
                 <div class="slot-empty">
                   拖入快照<br />
                   <n-dropdown
-                  <n-dropdown
                     trigger="click"
                     :options="snapshotStore.snapshots.map((s) => ({
                       label: s.name,

@@ -17,6 +17,20 @@ export default defineConfig({
             },
         },
     },
+    build: {
+        rollupOptions: {
+            output: {
+                // 把体积最大的 three.js 与 naive-ui 拆为独立 vendor chunk，改善缓存与首屏。
+                // 用函数式写法（而非对象字面量）规避 vitest/config 下 manualChunks 的 TS 重载冲突。
+                manualChunks(id) {
+                    if (id.includes('node_modules/three'))
+                        return 'three';
+                    if (id.includes('node_modules/naive-ui'))
+                        return 'naive-ui';
+                },
+            },
+        },
+    },
     test: {
         environment: 'jsdom',
         globals: true,

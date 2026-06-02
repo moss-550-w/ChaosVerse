@@ -114,13 +114,13 @@ onMounted(async () => {
       <span class="topbar-title">{{ store.activeSystem === 'lorenz' ? '洛伦兹' : store.activeSystem === 'chen' ? '陈氏' : '若斯叻' }}吸引子 · 3D 实验室</span>
       <n-spin v-if="loading" size="small" />
       <span v-else-if="error" class="error-badge">{{ error }}</span>
-      <n-button text size="small" @click="showManual = true">📖 实验手册</n-button>
+      <n-button text size="small" type="primary" @click="showManual = true">📖 实验手册</n-button>
     </div>
 
     <!-- 快照栏 -->
     <SnapshotBar />
 
-    <!-- 主体三栏：参数 | 3D场景 | (右侧暂无) -->
+    <!-- 主体三栏：参数 / 3D 场景 / (右侧暂无) -->
     <div class="main-row">
       <ParamPanel
         @add-particle="addNewParticle"
@@ -150,11 +150,26 @@ onMounted(async () => {
       <DistanceChart />
     </div>
 
-    <!-- 扰动注入提示 -->
-    <div class="hint-bar" v-if="store.particles.length > 0">
-      <n-text depth="3" style="font-size: 11px">
-        点击 3D 轨迹注入扰动 Δ=1e-6，观察蝴蝶效应 · 按住 Shift 上下拖拽切割吸引子，点击交线点（金色）播种新轨迹 · 拖时间轴观测粒子位置
-      </n-text>
+    <!-- 交互提示栏 -->
+    <div class="hint-bar">
+      <div class="hint-content">
+        <div class="hint-item">
+          <span class="hint-icon">🎯</span>
+          <span class="hint-text">点击轨迹注入扰动</span>
+        </div>
+        <div class="hint-item">
+          <span class="hint-icon">✂️</span>
+          <span class="hint-text">Shift+拖拽切割吸引子</span>
+        </div>
+        <div class="hint-item">
+          <span class="hint-icon">🎲</span>
+          <span class="hint-text">点击金色点播种新粒子</span>
+        </div>
+        <div class="hint-item">
+          <span class="hint-icon">📖</span>
+          <span class="hint-text">点击顶部「实验手册」查看详细指引</span>
+        </div>
+      </div>
     </div>
 
     <!-- 实验手册抽屉 -->
@@ -226,10 +241,29 @@ onMounted(async () => {
 }
 
 .hint-bar {
-  padding: 4px 16px;
-  background: var(--bg-panel);
+  padding: 8px 16px;
+  background: linear-gradient(90deg, rgba(88, 166, 255, 0.05), rgba(255, 215, 0, 0.05));
   border-top: 1px solid var(--border);
-  text-align: center;
   flex-shrink: 0;
+}
+
+.hint-content {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.hint-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.hint-icon {
+  font-size: 14px;
 }
 </style>

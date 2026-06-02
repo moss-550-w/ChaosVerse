@@ -32,6 +32,9 @@ const emit = defineEmits<{
 const store = useExperimentStore()
 const { container, scene, camera, controls, addAnimationCallback } = useThreeScene(0x0d1117)
 
+// 跟踪用户是否已进行交互，用于隐藏提示
+const hasInteracted = ref(false)
+
 // ---- 渲染容器 ----
 const trajGroup = new Group()
 scene.add(trajGroup)
@@ -316,6 +319,7 @@ function screenToNdc(event: MouseEvent) {
 }
 
 function onCanvasClick(event: MouseEvent) {
+  hasInteracted.value = true
   if (!container.value) return
   raycaster.setFromCamera(screenToNdc(event) as any, camera)
 
@@ -339,10 +343,18 @@ function onCanvasClick(event: MouseEvent) {
   raycaster.intersectObjects(children, false, intersects)
   if (intersects.length > 0) {
     const obj = intersects[0].object as Mesh
-    const step = obj.userData?.injectStep ?? Math.floor(store.timeIndex)
-    if (typeof step === 'number') {
-      emit('track-click', step)
+    const hit = intersects[0].point
+    // 用命中点在该轨迹中的最近点索引作为注入步，使扰动从「点击处」分叉，
+    // 而非恒定从起点（原 timeIndex 退化逻辑）注入。
+    const pid = obj.userData?.particleId as number | undefined
+    const pts = store.particles.find((p) => p.id === pid)?.trajectory?.points
+    let step = obj.userData?.injectStep as number | undefined
+    if (pts && hit) {
+      const idx = nearestPointIndex(pts, [hit.x, hit.y, hit.z])
+      if (idx >= 0) step = idx
     }
+    if (step === undefined) step = Math.floor(store.timeIndex)
+    emit('track-click', step)
   }
 }
 
@@ -351,6 +363,7 @@ let dragging = false
 let lastY = 0
 
 function onPointerDown(event: PointerEvent) {
+  hasInteracted.value = true
   if (!event.shiftKey) return
   // 进入切割模式：禁用 OrbitControls，初始化平面位置
   dragging = true
@@ -399,7 +412,17 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="container" class="attractor-canvas" />
+  <div ref="container" class="attractor-canvas">
+    <!-- 交互提示覆盖层 -->
+    <div class="overlay-hints" v-if="!hasInteracted">
+      <div class="hint-bubble">
+        <span class="hint-bubble-text">🖱️ 点击轨迹注入扰动</span>
+      </div>
+      <div class="hint-bubble shift-hint">
+        <span class="hint-bubble-text">⇧ Shift+拖拽 切割吸引子</span>
+      </div>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -412,5 +435,49 @@ onUnmounted(() => {
 }
 .attractor-canvas:active {
   cursor: grabbing;
+}
+
+.overlay-hints {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  right: 20px;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 10;
+}
+
+.hint-bubble {
+  align-self: flex-start;
+  background: rgba(88, 166, 255, 0.15);
+  border: 1px solid rgba(88, 166, 255, 0.3);
+  border-radius: 8px;
+  padding: 8px 12px;
+  backdrop-filter: blur(4px);
+  animation: fadeIn 0.3s ease-out;
+}
+
+.hint-bubble.shift-hint {
+  background: rgba(255, 215, 0, 0.15);
+  border-color: rgba(255, 215, 0, 0.3);
+  align-self: flex-start;
+}
+
+.hint-bubble-text {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 </style>

@@ -14,8 +14,8 @@ const show = defineModel<boolean>('show', { default: false })
 </script>
 
 <template>
-  <n-drawer v-model:show="show" placement="right" :width="380">
-    <n-drawer-content :title="manual.title + ' · 实验手册'" :native-scrollbar="false">
+  <n-drawer v-model:show="show" placement="right" :width="420">
+    <n-drawer-content :title="manual.title + ' · 实验手册'" :native-scrollbar="true">
       <div class="manual">
         <section class="seg">
           <h4 class="seg-title think">想一下</h4>
@@ -58,6 +58,7 @@ const show = defineModel<boolean>('show', { default: false })
   display: flex;
   flex-direction: column;
   gap: 20px;
+  padding: 4px 0;
 }
 
 .seg-title {
@@ -83,16 +84,26 @@ const show = defineModel<boolean>('show', { default: false })
 
 .seg-steps {
   margin: 0;
-  padding-left: 20px;
+  padding-left: 0;
+  list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 12px;
 }
 
 .seg-steps li {
   font-size: 13px;
   line-height: 1.6;
   color: var(--text-secondary);
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 8px;
+  border-left: 3px solid var(--success);
+  transition: background 0.2s ease;
+}
+
+.seg-steps li:hover {
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .seg-links {

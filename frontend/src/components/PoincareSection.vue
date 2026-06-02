@@ -25,6 +25,7 @@ import {
   type SectionResponse,
 } from '@/api/poincare'
 import { withCancel } from '@/api/client'
+import { intersectTrajectoryPlane } from '@/utils/section'
 import { useJournalStore } from '@/stores/journalStore'
 import { useAchievementStore } from '@/stores/achievementStore'
 
@@ -38,11 +39,26 @@ const axis = ref<Axis>(2)
 const value = ref(27.0)
 const loading = ref(false)
 
-const SYSTEMS: { label: string; value: SystemType; axis: Axis; secValue: number; params?: Record<string, number> }[] = [
-  { label: '洛伦兹 (z=27)', value: 'lorenz', axis: 2, secValue: 27.0 },
-  { label: '若斯叻 (x=0)', value: 'rossler', axis: 0, secValue: 0.0, params: { a: 0.2, b: 0.2, c: 5.7 } },
-  { label: '陈氏 (z=20)', value: 'chen', axis: 2, secValue: 20.0 },
+interface Preset {
+  id: string
+  label: string
+  system: SystemType
+  axis: Axis
+  secValue: number
+  params?: Record<string, number>
+}
+
+// 预置含「周期窗口」参数：Rössler 小 c 处于倍周期极限环，截面有清晰的周期不动点 Pn；
+// 默认混沌参数（Lorenz / Rössler c=5.7 / Chen）的截面无低周期点，属正常现象。
+const PRESETS: Preset[] = [
+  { id: 'lorenz', label: '洛伦兹·混沌 (z=27)', system: 'lorenz', axis: 2, secValue: 27.0 },
+  { id: 'rossler-chaos', label: '若斯叻·混沌 (c=5.7)', system: 'rossler', axis: 0, secValue: 0.0, params: { a: 0.2, b: 0.2, c: 5.7 } },
+  { id: 'rossler-p2', label: '若斯叻·周期2 (c=3) ★Pn', system: 'rossler', axis: 0, secValue: 0.0, params: { a: 0.2, b: 0.2, c: 3.0 } },
+  { id: 'rossler-p4', label: '若斯叻·周期4 (c=4) ★Pn', system: 'rossler', axis: 0, secValue: 0.0, params: { a: 0.2, b: 0.2, c: 4.0 } },
+  { id: 'chen', label: '陈氏·混沌 (z=20)', system: 'chen', axis: 2, secValue: 20.0 },
 ]
+
+const presetId = ref('lorenz')
 
 const AXIS_LABEL = ['x', 'y', 'z']
 
@@ -57,30 +73,24 @@ let highlightPhase = 0
 
 const section = ref<SectionResponse | null>(null)
 
+/** 缓存的主轨迹 3D 点（拖动滑块时本地实时求截面交点，零网络往返，实现连续预览） */
+let mainTraj: number[][] = []
+/** 各截面轴对应的 2D 投影轴（与后端 _PROJ_AXES 一致） */
+const PROJ_AXES: Record<Axis, [number, number]> = { 0: [1, 2], 1: [0, 2], 2: [0, 1] }
+/** 拖动停止后触发后端高精度计算（含周期点）的防抖定时器 */
+let slideTimer: ReturnType<typeof setTimeout> | null = null
+
 function currentParams(): Record<string, number> | undefined {
-  return SYSTEMS.find((s) => s.value === system.value)?.params
+  return PRESETS.find((p) => p.id === presetId.value)?.params
 }
 
-function rebuild3D(points3d: number[][], traj: number[][]) {
-  // 清空
-  ;[trajGroup, planeGroup, crossGroup].forEach((g) => {
-    while (g.children.length > 0) g.remove(g.children[0])
-  })
-
-  // 轨迹管道
-  if (traj.length >= 2) {
-    const vecs = traj.map((p) => new Vector3(p[0], p[1], p[2]))
-    const curve = new CatmullRomCurve3(vecs, false, 'catmullrom', 0.5)
-    const geo = new TubeGeometry(curve, Math.min(600, vecs.length), 0.08, 6, false)
-    trajGroup.add(new Mesh(geo, new MeshBasicMaterial({ color: 0x3a6ea5, transparent: true, opacity: 0.55 })))
-  }
-
-  // 截面平面（在 axis=value 处）
+/** 创建截面平面网格（按 axis/value 定位与朝向） */
+function makeSectionPlane(): Mesh {
   const plane = new Mesh(
     new PlaneGeometry(60, 60),
-    new MeshBasicMaterial({ color: 0x58a6ff, transparent: true, opacity: 0.12, side: DoubleSide }),
+    new MeshBasicMaterial({ color: 0x58a6ff, transparent: true, opacity: 0.15, side: DoubleSide }),
   )
-  // 默认 PlaneGeometry 在 xy 平面（法向 z）。根据 axis 旋转。
+  // 默认 PlaneGeometry 在 xy 平面（法向 z），根据 axis 旋转到对应朝向
   if (axis.value === 0) {
     plane.rotation.y = Math.PI / 2
     plane.position.set(value.value, 0, 15)
@@ -90,14 +100,32 @@ function rebuild3D(points3d: number[][], traj: number[][]) {
   } else {
     plane.position.set(0, 0, value.value)
   }
-  planeGroup.add(plane)
+  return plane
+}
 
-  // 穿越点
+/** 重建截面平面与穿越点小球（轻量，拖动预览复用，不触碰轨迹管道） */
+function rebuildPlaneAndCrossings(points3d: number[][]) {
+  ;[planeGroup, crossGroup].forEach((g) => {
+    while (g.children.length > 0) g.remove(g.children[0])
+  })
+  planeGroup.add(makeSectionPlane())
   for (const p of points3d) {
     const m = new Mesh(crossGeo, new MeshBasicMaterial({ color: 0xffd700 }))
     m.position.set(p[0], p[1], p[2])
     crossGroup.add(m)
   }
+}
+
+function rebuild3D(points3d: number[][], traj: number[][]) {
+  // 轨迹管道（仅系统/轨迹变化时重建）
+  while (trajGroup.children.length > 0) trajGroup.remove(trajGroup.children[0])
+  if (traj.length >= 2) {
+    const vecs = traj.map((p) => new Vector3(p[0], p[1], p[2]))
+    const curve = new CatmullRomCurve3(vecs, false, 'catmullrom', 0.5)
+    const geo = new TubeGeometry(curve, Math.min(600, vecs.length), 0.08, 6, false)
+    trajGroup.add(new Mesh(geo, new MeshBasicMaterial({ color: 0x3a6ea5, transparent: true, opacity: 0.55 })))
+  }
+  rebuildPlaneAndCrossings(points3d)
 }
 
 // ---- 右侧 2D 截面 ----
@@ -109,6 +137,8 @@ const PAD = 30
 const seededPoints = ref<number[][]>([])
 /** 当前 2D 视图坐标范围（用于点击换算与绘制） */
 let bounds = { uMin: -1, uMax: 1, vMin: -1, vMax: 1 }
+/** 完整主轨迹在截面投影平面上的 2D 点（淡色背景参考，凸显 z 变化） */
+let trajProjected: number[][] = []
 
 function computeBounds(pts: number[][]) {
   if (pts.length === 0) { bounds = { uMin: -1, uMax: 1, vMin: -1, vMax: 1 }; return }
@@ -145,6 +175,13 @@ function draw2D() {
   // 边框
   ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1
   ctx.strokeRect(PAD, PAD, C2D - 2 * PAD, C2D - 2 * PAD)
+
+  // 背景：完整轨迹投影（淡灰），作为截面点的位置参考，凸显 z 变化
+  ctx.fillStyle = 'rgba(110,118,129,0.22)'
+  for (const [u, v] of trajProjected) {
+    const [x, y] = uvToPx(u, v)
+    ctx.fillRect(x, y, 1, 1)
+  }
 
   // 截面点
   ctx.fillStyle = '#79c0ff'
@@ -209,7 +246,13 @@ async function computeSection() {
       signal,
     )
     section.value = data
-    computeBounds(data.points)
+    mainTraj = trajReq.data.points
+    // 坐标系固定为整条轨迹的投影范围（而非随截面点自适应缩放）。
+    // 否则不同 z 的截面点各自被归一化填满画布，视觉上几乎无差异，
+    // 让用户误以为「截面 z 不起作用」。
+    const [ua, va] = data.proj
+    trajProjected = mainTraj.map((p) => [p[ua], p[va]])
+    computeBounds(trajProjected)
     rebuild3D(data.points3d, trajReq.data.points)
     draw2D()
     if (data.periodic.length > 0) {
@@ -225,13 +268,40 @@ async function computeSection() {
   }
 }
 
-function onSystemChange(v: SystemType) {
-  const s = SYSTEMS.find((x) => x.value === v)
-  if (!s) return
-  system.value = v
-  axis.value = s.axis
-  value.value = s.secValue
+function onPresetChange(id: string) {
+  const p = PRESETS.find((x) => x.id === id)
+  if (!p) return
+  presetId.value = id
+  system.value = p.system
+  axis.value = p.axis
+  value.value = p.secValue
   computeSection()
+}
+
+/**
+ * 拖动截面滑块：用已缓存主轨迹本地实时求截面交点（零网络往返），
+ * 即时重绘 2D 截面与 3D 平面/穿越点，实现连续平滑变化；
+ * 停止拖动 250ms 后再请求后端高精度截面（含周期不动点）。
+ */
+function onSlide(v: number) {
+  value.value = v
+  if (mainTraj.length >= 2) {
+    const { points: cross3d } = intersectTrajectoryPlane(mainTraj, axis.value, v)
+    const [ua, va] = PROJ_AXES[axis.value]
+    section.value = {
+      points: cross3d.map((p) => [p[ua], p[va]]),
+      points3d: cross3d,
+      axis: axis.value,
+      value: v,
+      proj: [ua, va],
+      periodic: [],
+    }
+    seededPoints.value = []
+    rebuildPlaneAndCrossings(cross3d)
+    draw2D()
+  }
+  if (slideTimer) clearTimeout(slideTimer)
+  slideTimer = setTimeout(() => computeSection(), 250)
 }
 
 // ---- 截面点击播种（design.md 3.3） ----
@@ -271,12 +341,19 @@ async function onCanvas2DClick(e: MouseEvent) {
     )
     // 动态生长：逐点加入
     seededPoints.value = []
-    growSeed(data.points, 0)
-    journal.record('poincare', 'note', `截面播种点 (${u.toFixed(2)}, ${v.toFixed(2)})`)
-    achievements.unlock('hidden')
+    if (data.points.length === 0) {
+      message.info('该点未产生后续穿越，请在截面点云密集处点击')
+    } else {
+      growSeed(data.points, 0)
+      message.success(`已播种：生长 ${data.points.length} 个后续穿越点`)
+      journal.record('poincare', 'note', `截面播种点 (${u.toFixed(2)}, ${v.toFixed(2)})`)
+      achievements.unlock('hidden')
+    }
   } catch (e) {
     if (e instanceof Error && e.name === 'CanceledError') return
-    console.error('播种失败', e)
+    const emsg = e instanceof Error ? e.message : '未知错误'
+    if (emsg.includes('422') || emsg.includes('发散')) message.error('该播种点导致系统发散，请换一处')
+    else { console.error('播种失败', e); message.error('播种失败：' + emsg) }
   }
 }
 
@@ -300,10 +377,9 @@ onMounted(() => {
     }
   })
   computeSection()
-  canvas2d.value?.addEventListener('click', onCanvas2DClick)
 })
 onUnmounted(() => {
-  canvas2d.value?.removeEventListener('click', onCanvas2DClick)
+  if (slideTimer) clearTimeout(slideTimer)
   sectionCancel?.()
   seedCancel?.()
 })
@@ -313,11 +389,11 @@ onUnmounted(() => {
   <div class="poincare">
     <div class="toolbar">
       <n-select
-        :value="system"
-        :options="SYSTEMS.map((s) => ({ label: s.label, value: s.value }))"
+        :value="presetId"
+        :options="PRESETS.map((p) => ({ label: p.label, value: p.id }))"
         size="small"
-        style="width: 180px"
-        @update:value="onSystemChange"
+        style="width: 220px"
+        @update:value="onPresetChange"
       />
       <span class="ctrl-label">截面 {{ AXIS_LABEL[axis] }} =</span>
       <n-slider
@@ -326,7 +402,7 @@ onUnmounted(() => {
         :max="axis === 2 ? 45 : 15"
         :step="0.5"
         style="width: 200px"
-        @update:value="(v: number) => { value = v; computeSection() }"
+        @update:value="(v: number) => onSlide(v)"
       />
       <span class="ctrl-val">{{ value.toFixed(1) }}</span>
       <n-spin v-if="loading" size="small" />
@@ -339,7 +415,7 @@ onUnmounted(() => {
       </div>
       <div class="vp-2d">
         <div class="vp-title">庞加莱截面 · 点击播种后续穿越（橙）</div>
-        <canvas ref="canvas2d" :width="C2D" :height="C2D" class="section-canvas" />
+        <canvas ref="canvas2d" :width="C2D" :height="C2D" class="section-canvas" @click="onCanvas2DClick" />
         <div class="legend">
           <span class="lg blue">截面点</span>
           <span class="lg orange">播种序列</span>

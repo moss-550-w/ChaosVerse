@@ -1,0 +1,41 @@
+# ChaosVerse 全栈编排（design.md 九）
+#
+# 当前架构为「同步计算 + 磁盘瓦片缓存」（见路线图 P2 决策），
+# 故仅编排 nginx（前端静态 + 反代）与 fastapi 两服务；
+# Celery/Redis 在引入长任务（如大规模批量扫描）时再加入，避免空壳编排。
+
+services:
+  backend:
+    build:
+      context: ./backend
+    image: chaosverse-backend
+    environment:
+      # 生产 CORS：经 nginx 同源代理，浏览器不直连后端，此处给容器名/本地兜底
+      CHAOS_DEBUG: "false"
+      CHAOS_FRACTAL_CACHE_DIR: /app/.cache/fractal
+    volumes:
+      # 分形瓦片永久缓存持久化（design.md 八）
+      - fractal_cache:/app/.cache/fractal
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    image: chaosverse-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  fractal_cache:

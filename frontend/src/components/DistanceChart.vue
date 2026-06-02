@@ -4,7 +4,7 @@ import { useExperimentStore } from '@/stores/experimentStore'
 import { checkPredictionLoss } from '@/utils/distance'
 import { useDistanceWorker } from '@/composables/useDistanceWorker'
 import { useAchievementStore } from '@/stores/achievementStore'
-import { useMessage } from 'naive-ui'
+import { useMessage } from '@/utils/naiveApi'
 
 const store = useExperimentStore()
 const message = useMessage()

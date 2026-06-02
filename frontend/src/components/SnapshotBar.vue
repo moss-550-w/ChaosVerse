@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { useMessage, useDialog } from 'naive-ui'
+import { useMessage, useDialog } from '@/utils/naiveApi'
 import { useExperimentStore } from '@/stores/experimentStore'
 import { useSnapshotStore } from '@/stores/snapshotStore'
 import type { Snapshot } from '@/stores/snapshotStore'

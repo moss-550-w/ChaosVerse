@@ -18,6 +18,18 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // 把体积最大的 three.js 拆为独立 vendor chunk，
+        // 与 naive-ui 分离，改善缓存与首屏（消除 >500KB 警告）
+        manualChunks: {
+          three: ['three'],
+          'naive-ui': ['naive-ui'],
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,

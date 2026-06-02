@@ -1,5 +1,5 @@
 import { ref, watch, onUnmounted, type Ref } from 'vue'
-import { useMessage } from 'naive-ui'
+import { useMessage } from '@/utils/naiveApi'
 import {
   fetchSystems,
   fetchTrajectory,

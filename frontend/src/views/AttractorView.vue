@@ -2,15 +2,22 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useExperimentStore } from '@/stores/experimentStore'
+import { useJournalStore } from '@/stores/journalStore'
 import { useAttractor } from '@/composables/useAttractor'
 import AttractorScene from '@/components/AttractorScene.vue'
 import ParamPanel from '@/components/ParamPanel.vue'
 import DistanceChart from '@/components/DistanceChart.vue'
 import SnapshotBar from '@/components/SnapshotBar.vue'
+import ExperimentManual from '@/components/ExperimentManual.vue'
+import { attractorManual } from '@/assets/manuals/attractor'
 
 const router = useRouter()
 const store = useExperimentStore()
+const journal = useJournalStore()
 const { loading, error, systems, loadSystems, loadMainTrajectory, injectPerturb } = useAttractor()
+
+// ---- 实验手册抽屉 ----
+const showManual = ref(false)
 
 // ---- 时间轴 ----
 const maxTimeIdx = ref(100)
@@ -53,6 +60,7 @@ function addNewParticle() {
       store.setTrajectory(id, data)
     })
   })
+  journal.record('attractor', 'particle', `发射粒子，初值 [${init.map((v) => v.toFixed(3)).join(', ')}]`)
 }
 
 function clearAll() {
@@ -84,6 +92,7 @@ onMounted(async () => {
       <span class="topbar-title">{{ store.activeSystem === 'lorenz' ? '洛伦兹' : store.activeSystem === 'chen' ? '陈氏' : '若斯叻' }}吸引子 · 3D 实验室</span>
       <n-spin v-if="loading" size="small" />
       <span v-else-if="error" class="error-badge">{{ error }}</span>
+      <n-button text size="small" @click="showManual = true">📖 实验手册</n-button>
     </div>
 
     <!-- 快照栏 -->
@@ -124,6 +133,9 @@ onMounted(async () => {
         点击 3D 轨迹注入扰动 Δ=1e-6，观察蝴蝶效应 · 按住 Shift 拖拽（即将支持截面切割）· 拖时间轴观测粒子位置
       </n-text>
     </div>
+
+    <!-- 实验手册抽屉 -->
+    <ExperimentManual v-model:show="showManual" :manual="attractorManual" />
   </div>
 </template>
 

@@ -55,3 +55,29 @@ class SystemDefaults(BaseModel):
     type: SystemType
     params: dict[str, float]
     initial: list[float]
+
+
+class PeriodicRequest(BaseModel):
+    """周期轨道探测请求。"""
+
+    type: SystemType = "lorenz"
+    params: dict[str, float] | None = Field(default=None, description="覆盖默认参数；未知键忽略")
+    initial: list[float] | None = Field(
+        default=None, description="初值 [x,y,z]，None 取系统默认", min_length=3, max_length=3
+    )
+    steps: int = Field(default=8000, ge=1000, le=20000, description="积分采样点数")
+    dt: float = Field(default=0.01, gt=0.0, le=1.0, description="采样步长")
+
+
+class PeriodicOrbit(BaseModel):
+    """单条候选周期轨道。"""
+
+    period: int = Field(description="周期数（庞加莱穿越次数）")
+    points: list[list[float]] = Field(description="一个周期的 3D 采样点 [[x,y,z],...]")
+
+
+class PeriodicResponse(BaseModel):
+    """周期轨道探测响应。"""
+
+    type: SystemType
+    orbits: list[PeriodicOrbit] = Field(default_factory=list)

@@ -10,6 +10,7 @@ import {
   type PerturbRequest,
 } from '@/api/attractor'
 import { useExperimentStore } from '@/stores/experimentStore'
+import { useJournalStore } from '@/stores/journalStore'
 
 /**
  * 吸引子数据获取 + 取消/防抖 composable。
@@ -17,6 +18,7 @@ import { useExperimentStore } from '@/stores/experimentStore'
  */
 export function useAttractor() {
   const store = useExperimentStore()
+  const journal = useJournalStore()
   const message = useMessage()
 
   const loading = ref(false)
@@ -101,6 +103,7 @@ export function useAttractor() {
       const childId = store.addParticle(perturbedInitial, color, 0.6, parentId, injectStep)
       store.setTrajectory(childId, data)
 
+      journal.record('attractor', 'perturb', `在第 ${injectStep} 步注入扰动 Δ=${delta}`)
       message.success(`扰动 Δ=${delta} 已注入，观测分叉支线`)
     } catch (e: unknown) {
       if (e instanceof Error && e.name === 'CanceledError') return

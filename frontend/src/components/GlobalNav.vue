@@ -42,7 +42,9 @@ function goToThreeBody() {
       <router-link to="/attractor" :class="{ active: route.path === '/attractor' }">
         3D 吸引子
       </router-link>
-      <span class="nav-link disabled">分形探索</span>
+      <router-link to="/fractal" :class="{ active: route.path === '/fractal' }">
+        分形探索
+      </router-link>
       <span class="nav-link disabled">庞加莱映射</span>
       <span class="nav-link disabled">分岔图</span>
     </div>

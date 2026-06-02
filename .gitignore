@@ -50,6 +50,7 @@ Desktop.ini
 # Backend specific
 backend/.pytest_cache/
 backend/.ruff_cache/
+backend/.cache/
 
 # Frontend specific
 frontend/node_modules/

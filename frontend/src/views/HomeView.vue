@@ -21,8 +21,13 @@ const router = useRouter()
         <p>洛伦兹 / 陈氏 / 若斯叻吸引子三维探索。注入扰动、观测蝴蝶效应、时间轴与距离曲线。</p>
       </n-card>
 
-      <n-card title="🔬 分形无限探索" size="small" hoverable :disabled="true" class="disabled">
-        <p>即将开放 · 曼德勃罗集缩放、朱利亚集联动、分形维度计算。</p>
+      <n-card
+        title="🔬 分形无限探索"
+        size="small"
+        hoverable
+        @click="router.push('/fractal')"
+      >
+        <p>曼德勃罗集缩放、朱利亚集联动拖拽、点选迭代回放、分形维度计算。</p>
       </n-card>
 
       <n-card title="📐 庞加莱映射实验室" size="small" hoverable :disabled="true" class="disabled">

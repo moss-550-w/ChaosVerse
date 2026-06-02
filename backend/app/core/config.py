@@ -23,5 +23,10 @@ class Settings(BaseSettings):
     max_trajectory_steps: int = 20000
     max_return_points: int = 5000
 
+    # 分形瓦片
+    fractal_tile_size: int = 256  # 单瓦片像素边长
+    fractal_max_iter: int = 1000  # 最大迭代次数上限
+    fractal_cache_dir: str = ".cache/fractal"  # 瓦片磁盘缓存目录（永久缓存）
+
 
 settings = Settings()

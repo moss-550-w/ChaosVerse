@@ -191,7 +191,11 @@ npm run build             # 生产构建
 
 ---
 
-## 📝 许可证 & 致谢
+## 📝 许可证
+
+本项目基于 [MIT License](./LICENSE) 开源，版权所有 © 2026 Boye Dai。
+
+## 🙏 致谢
 
 - 三体周期轨道：Chenciner-Montgomery 8 字形轨道
 - 分形算法：Mandelbrot/Julia 集标准实现

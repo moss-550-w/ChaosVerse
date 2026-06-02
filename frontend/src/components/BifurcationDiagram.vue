@@ -11,9 +11,11 @@ import {
 } from '@/api/bifurcation'
 import { withCancel } from '@/api/client'
 import { useJournalStore } from '@/stores/journalStore'
+import { useAchievementStore } from '@/stores/achievementStore'
 
 const message = useMessage()
 const journal = useJournalStore()
+const achievements = useAchievementStore()
 
 const W = 760
 const H = 440
@@ -64,6 +66,7 @@ async function runScan(preview = false) {
     }
     scanData.value = data
     drawBifurcation()
+    if (!preview) achievements.unlock('order2chaos')
   } catch (e: unknown) {
     if (e instanceof Error && e.name === 'CanceledError') return
     const msg = e instanceof Error ? e.message : '未知错误'

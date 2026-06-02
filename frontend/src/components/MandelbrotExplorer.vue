@@ -11,9 +11,11 @@ import {
 } from '@/api/fractal'
 import { withCancel } from '@/api/client'
 import { useJournalStore } from '@/stores/journalStore'
+import { useAchievementStore } from '@/stores/achievementStore'
 
 const message = useMessage()
 const journal = useJournalStore()
+const achievements = useAchievementStore()
 
 // ---- 视口与渲染 ----
 const CANVAS = 600
@@ -270,6 +272,7 @@ async function runBoxCount() {
     dimension.value = data.dimension
     journal.record('fractal', 'note', `框选盒计数维数 D≈${data.dimension.toFixed(3)}`)
     message.success(`盒计数维数 D ≈ ${data.dimension.toFixed(3)}`)
+    achievements.unlock('infinite')
   } catch (e) {
     console.error('盒计数失败', e)
   }

@@ -22,8 +22,7 @@ function onMouseLeave() {
 }
 
 function goToThreeBody() {
-  // 暂时跳转到首页（后续实现三体页面）
-  router.push('/')
+  router.push('/threebody')
   showThreeBodyHint.value = false
 }
 </script>
@@ -50,6 +49,9 @@ function goToThreeBody() {
       </router-link>
       <router-link to="/bifurcation" :class="{ active: route.path === '/bifurcation' }">
         分岔图
+      </router-link>
+      <router-link to="/journey" :class="{ active: route.path === '/journey' }">
+        混沌之旅
       </router-link>
     </div>
 

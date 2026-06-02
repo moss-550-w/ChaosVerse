@@ -26,9 +26,11 @@ import {
 } from '@/api/poincare'
 import { withCancel } from '@/api/client'
 import { useJournalStore } from '@/stores/journalStore'
+import { useAchievementStore } from '@/stores/achievementStore'
 
 const message = useMessage()
 const journal = useJournalStore()
+const achievements = useAchievementStore()
 
 // ---- 控制状态 ----
 const system = ref<SystemType>('lorenz')
@@ -271,6 +273,7 @@ async function onCanvas2DClick(e: MouseEvent) {
     seededPoints.value = []
     growSeed(data.points, 0)
     journal.record('poincare', 'note', `截面播种点 (${u.toFixed(2)}, ${v.toFixed(2)})`)
+    achievements.unlock('hidden')
   } catch (e) {
     if (e instanceof Error && e.name === 'CanceledError') return
     console.error('播种失败', e)

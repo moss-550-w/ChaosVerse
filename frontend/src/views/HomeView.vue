@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+import { useAchievementStore } from '@/stores/achievementStore'
 
 const router = useRouter()
+const achievements = useAchievementStore()
 </script>
 
 <template>
@@ -47,6 +49,25 @@ const router = useRouter()
       >
         <p>倍周期分岔动画、自定义映射沙箱、Lyapunov 双参数热力图、点击联动。</p>
       </n-card>
+    </div>
+
+    <!-- 混沌之旅 + 成就墙 -->
+    <div class="journey-cta">
+      <div class="journey-head" @click="router.push('/journey')">
+        <span class="journey-title">🧭 混沌之旅</span>
+        <span class="journey-sub">引导式学习路径 · {{ achievements.unlockedCount }}/{{ achievements.CHAPTERS.length }} 章已点亮</span>
+      </div>
+      <div class="badge-wall">
+        <span
+          v-for="ch in achievements.CHAPTERS"
+          :key="ch.id"
+          class="badge"
+          :class="{ lit: achievements.isUnlocked(ch.id) }"
+          :title="ch.title"
+        >
+          {{ achievements.isUnlocked(ch.id) ? ch.badge : '·' }}
+        </span>
+      </div>
     </div>
   </div>
 </template>
@@ -100,6 +121,61 @@ const router = useRouter()
 .modules .disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.journey-cta {
+  margin-top: 28px;
+  max-width: 700px;
+  width: 100%;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 20px;
+}
+
+.journey-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.journey-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.journey-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.badge-wall {
+  display: flex;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  filter: grayscale(1) opacity(0.4);
+  transition: all 0.3s;
+}
+
+.badge.lit {
+  filter: none;
+  border-color: var(--success);
+  box-shadow: 0 0 10px rgba(63, 185, 80, 0.4);
 }
 
 @media (max-width: 640px) {

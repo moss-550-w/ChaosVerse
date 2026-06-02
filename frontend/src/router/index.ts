@@ -28,8 +28,17 @@ const router = createRouter({
       name: 'bifurcation',
       component: () => import('@/views/BifurcationView.vue'),
     },
-    // 预留后续模块路由
-    // /threebody /journey
+    {
+      path: '/journey',
+      name: 'journey',
+      component: () => import('@/views/JourneyView.vue'),
+    },
+    {
+      // 三体彩蛋：不在主导航显示，经右下角星空入口进入
+      path: '/threebody',
+      name: 'threebody',
+      component: () => import('@/views/ThreeBodyView.vue'),
+    },
   ],
 })
 

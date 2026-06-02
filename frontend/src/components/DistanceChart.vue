@@ -3,10 +3,12 @@ import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
 import { useExperimentStore } from '@/stores/experimentStore'
 import { checkPredictionLoss } from '@/utils/distance'
 import { useDistanceWorker } from '@/composables/useDistanceWorker'
+import { useAchievementStore } from '@/stores/achievementStore'
 import { useMessage } from 'naive-ui'
 
 const store = useExperimentStore()
 const message = useMessage()
+const achievements = useAchievementStore()
 const { compute } = useDistanceWorker()
 const canvas = ref<HTMLCanvasElement | null>(null)
 
@@ -75,6 +77,8 @@ async function recompute() {
     if (result.exceeded && !predicted.value) {
       predicted.value = true
       message.warning('⚠ 预测失效：两粒子距离已超过初始差的 1000 倍', { duration: 6000 })
+      // 完成「蝴蝶效应」章任务
+      achievements.unlock('butterfly')
     }
   }
   draw()

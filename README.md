@@ -70,7 +70,50 @@ Codespaces 转发端口**默认私有**（仅本人可访问）。要让他人�
 | **保持 HTTP** | 切勿把端口协议改为 HTTPS，否则可见性会被强制重置为 Private（平台转发层已提供 HTTPS） |
 | **免费额度** | 消耗个人账户 Codespaces 免费时长（默认每月 120 core-hours / 15GB 存储），演示结束请及时 `Stop codespace` |
 
-> 如需长期稳定公开访问，建议改用 Render / Railway / Fly.io 等 PaaS 部署本项目的 `docker-compose.yml`。
+> 如需 7×24 长期稳定公开访问，Codespaces 不胜任，请见下方 [Render 长期部署](#-render-长期部署单服务合并)。
+
+---
+
+## 🌐 Render 长期部署（单服务合并）
+
+把整站部署到 [Render](https://render.com)，获得 **7×24 公开访问链接**。
+
+> ⚠️ Render **不支持直接运行 `docker-compose.yml`**，须用其原生 Blueprint（`render.yaml`）声明服务。本仓库采用**单服务合并**架构：一个 Docker Web Service 内，FastAPI 同时托管前端 dist 与 `/api`，**同源、无 CORS、单一 URL**。
+
+仓库已内置：
+
+| 文件 | 作用 |
+|------|------|
+| 根级 `Dockerfile` | 多阶段构建：Node 构建前端 → 注入 FastAPI `app/static` |
+| `render.yaml` | Render Blueprint，一键声明 `chaosverse` Web Service |
+| `.dockerignore` | 精简构建上下文，排除 node_modules/缓存 |
+
+### 部署步骤
+
+1. 将含 `render.yaml`、`Dockerfile` 的改动推送到 GitHub。
+2. 登录 [Render 控制台](https://dashboard.render.com/) → **New +** → **Blueprint**。
+3. 选择本仓库，Render 自动读取 `render.yaml` 并创建 `chaosverse` 服务，点击 **Apply**。
+4. 等待首次构建（前端 + 后端，约 **3–6 分钟**）。
+5. 访问分配的 `https://chaosverse-xxxx.onrender.com` 即整站入口，分享给他人。
+
+### 关键说明
+
+| 项 | 说明 |
+|----|------|
+| 端口 | 容器监听 Render 注入的 `$PORT`；本地默认 `8000` |
+| 健康检查 | `/health`，Render 据此判断就绪 |
+| 免费层休眠 | 闲置 15 分钟休眠，下次访问冷启动约 30–60s；需常驻可升级付费实例 |
+| 持久化 | 免费层无持久磁盘，分形瓦片缓存随重启清空（自动重算） |
+| 并发 | 免费层内存有限，默认 `WEB_CONCURRENCY=1`；升级实例后可调高 |
+
+### 本地验证合并镜像（可选）
+
+```bash
+docker build -t chaosverse .
+docker run --rm -p 8000:8000 chaosverse
+# 浏览器访问 http://localhost:8000      → 前端
+# 接口/文档      http://localhost:8000/docs → Swagger
+```
 
 ---
 

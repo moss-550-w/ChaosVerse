@@ -1,0 +1,31 @@
+# Render/Docker 构建上下文精简：避免上传 node_modules、缓存、虚拟环境等大目录
+
+# Git / CI / IDE
+.git
+.github
+.devcontainer
+.vscode
+.idea
+
+# 前端：容器内重新构建
+frontend/node_modules
+frontend/dist
+frontend/.vite
+frontend/*.local
+
+# 后端：容器内重建依赖与缓存
+backend/.venv
+backend/.cache
+backend/.pytest_cache
+backend/.ruff_cache
+backend/dist
+backend/.env
+
+# Python 字节码
+**/__pycache__
+*.py[cod]
+
+# 杂项
+*.log
+.DS_Store
+Thumbs.db

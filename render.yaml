@@ -1,0 +1,23 @@
+# Render Blueprint —— ChaosVerse 单服务合并部署
+#
+# Render 不支持直接运行 docker-compose；此处用其原生 Blueprint 声明一个
+# Docker Web Service：根级 Dockerfile 将前端 dist 注入 FastAPI 同源托管，
+# 对外只有一个 URL（同源、无 CORS）。
+#
+# 使用：Render 控制台 → New + → Blueprint → 选择本仓库 → Apply。
+
+services:
+  - type: web
+    name: chaosverse
+    runtime: docker
+    plan: free                 # 免费层：闲置 15min 休眠，冷启动 ~30-60s
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health   # Render 据此判断服务就绪
+    autoDeploy: true           # 推送到默认分支自动重新部署
+    envVars:
+      - key: CHAOS_DEBUG
+        value: "false"
+      # 免费层内存有限，单 worker 最稳；升级实例后可调高
+      - key: WEB_CONCURRENCY
+        value: "1"

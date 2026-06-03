@@ -4,6 +4,10 @@
 >
 > **设计理念**：从「展示混沌之美」到「让用户亲手做混沌实验」
 
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/moss-550-w/ChaosVerse)
+
+> ☁️ 点击上方徽章，几分钟内即可在浏览器中拉起完整应用，并分享链接给他人临时体验，无需本地安装任何环境。详见 [GitHub Codespaces 在线体验](#️-github-codespaces-在线体验)。
+
 ---
 
 ## 🚀 快速启动
@@ -31,6 +35,42 @@ cd frontend
 npm install
 npm run dev
 ```
+
+---
+
+## ☁️ GitHub Codespaces 在线体验
+
+无需本地安装 Docker/Node/Python，直接在 GitHub 云端开发机中一键运行整套应用，并把链接分享给他人临时体验。仓库已内置 `.devcontainer/devcontainer.json`，会自动在 Codespace 内通过 docker-in-docker 拉起 `docker compose`（nginx + FastAPI）。
+
+### 启动步骤
+
+1. **创建 Codespace**：点击页首的 **Open in GitHub Codespaces** 徽章，或在仓库页 `Code → Codespaces → Create codespace on main`。
+2. **等待首次构建**：容器创建后会自动执行 `docker compose up -d --build`，首次构建前端（Three.js）与后端（Numba/SciPy）约需 **2–5 分钟**。可在终端 `docker compose logs -f` 观察进度。
+3. **打开应用**：构建完成后，`PORTS` 面板会出现 **8080（ChaosVerse Web）** 端口，并自动弹出内嵌预览；点击地址即可访问。
+
+### 分享给他人体验（设为 Public）
+
+Codespaces 转发端口**默认私有**（仅本人可访问）。要让他人通过链接匿名访问，需将 8080 设为 **Public**：
+
+- **图形界面**：`PORTS` 面板中右键 8080 端口 → `Port Visibility` → `Public`，再点击地址旁的复制图标，把 URL（形如 `https://<codespace>-8080.app.github.dev`）发给他人。
+- **命令行**：在 Codespace 终端执行
+  ```bash
+  gh codespace ports visibility 8080:public -c "$CODESPACE_NAME"
+  ```
+
+> devcontainer 已在 `postAttachCommand` 中尝试自动执行上述公开命令；若因 token 权限未生效，按上述任一方式手动设置即可。
+
+### ⚠️ 重要限制（临时演示，非长期托管）
+
+| 限制 | 说明 |
+|------|------|
+| **自动休眠** | 默认 30 分钟无活动后 Codespace 停止，公开链接随之失效 |
+| **重启回退私有** | 端口可见性无法写进配置；停止/重启后 8080 会回退为 Private，需重新设为 Public |
+| **关机即下线** | Codespace 停止或删除后链接立即不可用，**不适合 7×24 长期挂载** |
+| **保持 HTTP** | 切勿把端口协议改为 HTTPS，否则可见性会被强制重置为 Private（平台转发层已提供 HTTPS） |
+| **免费额度** | 消耗个人账户 Codespaces 免费时长（默认每月 120 core-hours / 15GB 存储），演示结束请及时 `Stop codespace` |
+
+> 如需长期稳定公开访问，建议改用 Render / Railway / Fly.io 等 PaaS 部署本项目的 `docker-compose.yml`。
 
 ---
 

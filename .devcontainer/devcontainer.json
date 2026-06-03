@@ -1,0 +1,56 @@
+{
+  // ChaosVerse —— GitHub Codespaces / Dev Container 配置
+  //
+  // 目标：在 Codespaces 中一键拉起整套 docker-compose（nginx + fastapi），
+  //       让他人通过公开端口转发临时体验。
+  //
+  // 架构选择：采用 docker-in-docker feature（而非 dockerComposeFile 模式）。
+  //   compose 完整运行在内部 dockerd 中，nginx 通过服务名 backend:8000 反代，
+  //   规避 Codespaces 在 dockerComposeFile 模式下「主容器被强制 host 网络、
+  //   compose 服务间无法互通」的上游问题。
+  "name": "ChaosVerse",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-22.04",
+
+  "features": {
+    // 内置独立 dockerd，用于运行项目自带的 docker-compose
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    // 提供 gh CLI，供 postAttach 尝试自动公开端口
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+
+  // 构建 three.js 前端 + numba 后端较重，至少 2 核 8GB；
+  // 创建 Codespace 时可手动选更高规格以加速首次构建。
+  "hostRequirements": {
+    "cpus": 2,
+    "memory": "8gb",
+    "storage": "32gb"
+  },
+
+  // 首次创建：构建镜像并后台启动整套服务
+  "postCreateCommand": "docker compose up -d --build",
+  // 每次启动 / 从休眠恢复：确保服务在运行（镜像已存在，秒级）
+  "postStartCommand": "docker compose up -d",
+  // 连接后尽力将 8080 设为 Public，使他人可匿名访问。
+  //   注意：端口可见性无法写进 devcontainer.json，且重启后回退私有；
+  //   此命令依赖 codespace 级 token 权限，失败不阻断（|| true），
+  //   未生效时请按 README 手动在 PORTS 面板设为 Public。
+  "postAttachCommand": "gh codespace ports visibility 8080:public -c $CODESPACE_NAME || true",
+
+  // 仅转发对外入口 8080（nginx）；后端 8000 仅 compose 内部互通，不外露
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "ChaosVerse Web",
+      "onAutoForward": "openPreview"
+    }
+  },
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-azuretools.vscode-docker",
+        "Vue.volar"
+      ]
+    }
+  }
+}
